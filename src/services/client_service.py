@@ -1,27 +1,23 @@
 from fastapi import HTTPException
-
 from starlette import status
+from sqlalchemy.orm import Session
 
 from datetime import datetime, timezone
 
-from dtos.client.client_response import ClientResponseDTO
 from dtos.client.client_create import ClientCreateDTO
 from dtos.client.client_update import ClientUpdateDTO
-
-# Simulated data - DELETE LATER
-from simulations.clients_data import clients_data
-clients = clients_data
+from models.client import Client
+from repositories.client_repository import ClientRepository
 
 class ClientService:
     
     @staticmethod
-    def get_clients():
-        active_clients = [c for c in clients if c.active]
-        return active_clients
+    def get_clients(db: Session):
+        return ClientRepository.get_clients(db = db)
     
     @staticmethod
-    def find_client(client_id: int):
-        client: ClientResponseDTO = next((c for c in clients if c.id == client_id), None)
+    def find_client(client_id: int, db: Session):
+        client = ClientRepository.find_client(client_id = client_id, db = db)
         
         if not client:
             raise HTTPException(
@@ -32,51 +28,53 @@ class ClientService:
         return client
     
     @staticmethod
-    def create_client(dto: ClientCreateDTO):
-         # Get the maximum ID - DELETE LATER
-        client_id = max((c.id for c in clients), default = 0) + 1
-        
-        # Get current datetime
-        now = datetime.now(timezone.utc)
-        
-        # Create client
-        client = ClientResponseDTO(
-            id = client_id,
+    def create_client(dto: ClientCreateDTO, db: Session):                
+        # Create data
+        data = Client(
             name = dto.name,
             phone = dto.phone,
             email = dto.email,
             rfc = dto.rfc,
             active = True,
-            created_at = now,
-            updated_at = now
+            created_at = datetime.now(timezone.utc),
+            updated_at = datetime.now(timezone.utc)
         )
         
-        # Insert client
-        clients.append(client)
-        
         # Return result
-        return client
+        return ClientRepository.create_client(data = data, db = db)
     
     @staticmethod
-    def update_client(dto: ClientUpdateDTO):
-        # Find the client
-        client: ClientResponseDTO = ClientService.find_client(client_id = dto.id)
-    
-        # Update data
-        client.name = dto.name
-        client.phone = dto.phone
-        client.email = dto.email
-        client.rfc = dto.rfc
-        client.updated_at = datetime.now(timezone.utc)
+    def update_client(dto: ClientUpdateDTO, db: Session):
+        # Create data
+        data = Client(
+            id = dto.id,
+            name = dto.name,
+            phone = dto.phone,
+            email = dto.email,
+            rfc = dto.rfc,
+            updated_at = datetime.now(timezone.utc)
+        )
+        
+        # Update client
+        client = ClientRepository.update_client(data = data, db = db)
+        
+        if not client:
+            raise HTTPException(
+                status_code = status.HTTP_404_NOT_FOUND,
+                detail = "Client not found"
+            )
         
         return client
     
     
     @staticmethod
-    def delete_client(client_id: int):
-        client: ClientResponseDTO = ClientService.find_client(client_id = client_id)
+    def delete_client(client_id: int, db: Session):
+        client = ClientRepository.delete_client(client_id = client_id, db = db)
             
-        client.active = False
-        client.updated_at = datetime.now(timezone.utc)
+        if not client:
+            raise HTTPException(
+                status_code = status.HTTP_404_NOT_FOUND,
+                detail = "Client not found"
+            )
         
         return client

@@ -1,97 +1,83 @@
 from fastapi import HTTPException
 from starlette import status
+from sqlalchemy.orm import Session
 
 from datetime import datetime, timezone
 
-# Datos simulados
-from simulations.products_data import products_data
-
-# DTOs
 from dtos.product.product_create import ProductCreateDTO
 from dtos.product.product_update import ProductUpdateDTO
-from dtos.product.product_response import ProductResponseDTO
+from models.product import Product
+from repositories.product_repository import ProductRepository
 
 
 class ProductService:
 
-
-    # Obtener todos los productos
     @staticmethod
-    def get_products():
+    def get_products(db: Session):
+        return ProductRepository.get_products(db=db)
 
-        return products_data
-
-
-    # Buscar producto por ID
     @staticmethod
-    def find_product(product_id: int):
-
-        product = next(
-            (p for p in products_data if p.id == product_id),
-            None
-        )
+    def find_product(product_id: int, db: Session):
+        product = ProductRepository.find_product(product_id=product_id, db=db)
 
         if not product:
-
             raise HTTPException(
-                status_code = status.HTTP_404_NOT_FOUND,
-                detail = "Producto no encontrado"
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Producto no encontrado"
             )
 
         return product
 
-
-    # Crear producto
     @staticmethod
-    def create_product(dto: ProductCreateDTO):
-
-        new_id = max((p.id for p in products_data), default=0) + 1
-
+    def create_product(dto: ProductCreateDTO, db: Session):
         now = datetime.now(timezone.utc)
 
-        product = ProductResponseDTO(
-            id = new_id,
-            barcode = dto.barcode,
-            name = dto.name,
-            description = dto.description,
-            brand = dto.brand,
-            price = dto.price,
-            stock = dto.stock,
-            active = True,
-            created_at = now,
-            updated_at = now
+        product = Product(
+            barcode=dto.barcode,
+            name=dto.name,
+            description=dto.description,
+            brand=dto.brand,
+            price=dto.price,
+            stock=dto.stock,
+            active=True,
+            created_at=now,
+            updated_at=now
         )
 
-        products_data.append(product)
+        return ProductRepository.create_product(data=product, db=db)
+
+    @staticmethod
+    def update_product(dto: ProductUpdateDTO, db: Session):
+        product = Product(
+            id=dto.id,
+            barcode=dto.barcode,
+            name=dto.name,
+            description=dto.description,
+            brand=dto.brand,
+            price=dto.price,
+            stock=dto.stock,
+            active=dto.active,
+            updated_at=datetime.now(timezone.utc)
+        )
+
+        product = ProductRepository.update_product(data=product, db=db)
+
+        if not product:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Producto no encontrado"
+            )
 
         return product
 
-
-    # Actualizar producto
     @staticmethod
-    def update_product(dto: ProductUpdateDTO):
+    def delete_product(product_id: int, db: Session):
+        product = ProductRepository.delete_product(product_id=product_id, db=db)
 
-        product = ProductService.find_product(dto.id)
-
-        product.barcode = dto.barcode
-        product.name = dto.name
-        product.description = dto.description
-        product.brand = dto.brand
-        product.price = dto.price
-        product.stock = dto.stock
-        product.active = dto.active
-        product.updated_at = datetime.now(timezone.utc)
-
-        return product
-
-
-    # Eliminar producto (borrado lógico)
-    @staticmethod
-    def delete_product(product_id: int):
-
-        product = ProductService.find_product(product_id)
-
-        product.active = False
-        product.updated_at = datetime.now(timezone.utc)
+        if not product:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Producto no encontrado"
+            )
 
         return product

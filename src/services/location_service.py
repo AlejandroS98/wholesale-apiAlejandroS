@@ -1,29 +1,24 @@
 from fastapi import HTTPException
-
 from starlette import status
+from sqlalchemy.orm import Session
 
 from datetime import datetime, timezone
 
-from dtos.location.location_response import LocationResponseDTO
 from dtos.location.location_create import LocationCreateDTO
 from dtos.location.location_update import LocationUpdateDTO
+from models.location import Location
+from repositories.location_repository import LocationRepository
 
-from services.client_service import ClientService
-
-# Simulated data - DELETE LATER
-from simulations.locations_data import locations_data
-locations = locations_data
 
 class LocationService:
     
     @staticmethod
-    def get_locations():
-        active_locations = [l for l in locations if l.active]
-        return active_locations
+    def get_locations(db: Session):
+        return LocationRepository.get_locations(db = db)
     
     @staticmethod
-    def find_location(location_id: int):
-        location: LocationResponseDTO = next((l for l in locations if l.id == location_id), None)
+    def find_location(location_id: int, db: Session):
+        location = LocationRepository.find_location(location_id = location_id, db = db)
         
         if not location:
             raise HTTPException(
@@ -34,19 +29,9 @@ class LocationService:
         return location
     
     @staticmethod
-    def create_location(dto: LocationCreateDTO):    
-         # Get the maximum ID - DELETE LATER
-        location_id = max((l.id for l in locations), default = 0) + 1
-        
-        # Verify existing client
-        ClientService.find_client(client_id = dto.client_id)
-        
-        # Get current datetime
-        now = datetime.now(timezone.utc)
-        
-        # Create location
-        location = LocationResponseDTO(
-            id = location_id,
+    def create_location(dto: LocationCreateDTO, db: Session):    
+        # Create data
+        data = Location(
             client_id = dto.client_id,
             name = dto.name,
             address = dto.address,
@@ -56,42 +41,49 @@ class LocationService:
             phone = dto.phone,
             email = dto.email,
             active = True,
-            created_at = now,
-            updated_at = now
+            created_at = datetime.now(timezone.utc),
+            updated_at = datetime.now(timezone.utc)
         )
         
-        # Insert location
-        locations.append(location)
-        
         # Return result
-        return location
+        return LocationRepository.create_location(data = data, db = db)
     
     @staticmethod
-    def update_location(dto: LocationUpdateDTO):
-        # Find the location
-        location: LocationResponseDTO = LocationService.find_location(location_id = dto.id)
+    def update_location(dto: LocationUpdateDTO, db: Session):
+        # Create data
+        data = Location(
+            id = dto.id,
+            client_id = dto.client_id,
+            name = dto.name,
+            address = dto.address,
+            city = dto.city,
+            state = dto.state,
+            postal_code = dto.postal_code,
+            phone = dto.phone,
+            email = dto.email,
+            updated_at = datetime.now(timezone.utc)
+        )
         
-        # Verify existing client
-        ClientService.find_client(client_id = dto.client_id)
-    
-        # Update data
-        location.name = dto.name
-        location.address = dto.address
-        location.city = dto.city
-        location.state = dto.state
-        location.postal_code = dto.postal_code
-        location.phone = dto.phone
-        location.email = dto.email
-        location.updated_at = datetime.now(timezone.utc)
+        # Update location
+        location = LocationRepository.update_location(data = data, db = db)
+        
+        if not location:
+            raise HTTPException(
+                status_code = status.HTTP_404_NOT_FOUND,
+                detail = "Location not found"
+            )
         
         return location
     
     
     @staticmethod
-    def delete_location(location_id: int):
-        location: LocationResponseDTO = LocationService.find_location(location_id = location_id)
+    def delete_location(location_id: int, db: Session):
+        location = LocationRepository.delete_location(location_id = location_id, db = db)
             
-        location.active = False
-        location.updated_at = datetime.now(timezone.utc)
+        if not location:
+            raise HTTPException(
+                status_code = status.HTTP_404_NOT_FOUND,
+                detail = "Location not found"
+            )
         
         return location

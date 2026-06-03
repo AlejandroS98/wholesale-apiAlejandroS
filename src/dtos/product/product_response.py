@@ -1,8 +1,9 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 # DTO para responder productos
 class ProductResponseDTO(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
     id: int
     barcode: str

@@ -1,7 +1,8 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 # DTO para detalles de venta
 class SaleDetailResponseDTO(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
     id: int
     sale_id: int
